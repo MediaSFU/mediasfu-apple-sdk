@@ -60,6 +60,48 @@ The current Apple runtime uses the same state-driven modern room renderer as the
 
 ---
 
+## Sign language in every conversation
+
+<a href="https://mediasfu.com/sign-language"><img align="right" width="220" src="https://mediasfu.com/images/usecases/sign-assist-signer-560.webp" alt="A woman signs hello to her camera"></a>
+
+Deaf and hearing people meet in the same room, each in their own language.
+
+- **Speech becomes signing.** A 3D avatar signs what people say, in American (ASL) or British Sign Language (BSL).
+- **Signing becomes captions and a voice (beta).** Someone signs ASL to an ordinary camera, one sign at a time for now. Everyone reads it, and can hear it, in English or over 90 other languages.
+- **One field on your server.** Your app doesn't change: the room it already shows has the avatar and the captions.
+
+```js
+// On your server, with your account's API key
+import { randomUUID } from 'node:crypto';
+
+const response = await fetch('https://mediasfu.com/v1/rooms/', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${process.env.MEDIASFU_API_USERNAME}:${process.env.MEDIASFU_API_KEY}`,
+    'Idempotency-Key': randomUUID(),
+  },
+  body: JSON.stringify({
+    action: 'create', userName: 'dana', duration: 60, capacity: 10, eventType: 'conference',
+    signAssist: {
+      signers: ['dana'],
+      avatar: true,
+      voice: true, // also speak what is signed
+      outputLanguage: 'es', // captions and voice from signing; English when left out
+    },
+  }),
+});
+const room = await response.json(); // room.signAssist.state is "joining" or "joined"
+```
+
+`signers` are the user names whose signing is read. For BSL, use `signLanguage: 'bfi'` with `signers: []`: the avatar signs
+what is said.
+
+In meetings from $0.06 a minute for the avatar alone. This example, with one person signing, the avatar and the voice, is
+$0.25 a minute. On any paid plan, and we turn it on for your account when you ask. [All prices](https://mediasfu.com/docs/usage/sign-assist-pricing/)
+
+**[See it](https://mediasfu.com/sign-language)** · **[API](https://mediasfu.com/sign-language-api)** · **[Guide](https://mediasfu.com/docs/usage/sign-assist/)** · **[Request access](https://mediasfu.com/support)**
+
 ## ⚠️ Backend Server Requirement
 
 **MediaSFU is a client-side SDK and requires a backend media server to operate.**
@@ -81,6 +123,11 @@ https://github.com/MediaSFU/mediasfu-apple-sdk.git
 
 This package resolves to hosted prebuilt XCFrameworks. You do not need to clone or build the Kotlin Multiplatform repository.
 
+The example below creates the native media device (`MSCDevice`), so your app target must also link the native media client. Add this package too and select its `MediaSFUMediasoupClient` product for the app target:
+```
+https://github.com/MediaSFU/mediasfu-mediasoup-client-apple.git
+```
+
 ### 2. Configure Permissions (`Info.plist`)
 
 Ensure your app requests camera and mic permissions:
@@ -89,6 +136,8 @@ Ensure your app requests camera and mic permissions:
 <string>This app requires camera access to stream your video to room participants.</string>
 <key>NSMicrophoneUsageDescription</key>
 <string>This app requires microphone access to record and stream your audio.</string>
+<key>CADisableMinimumFrameDurationOnPhone</key>
+<true/>
 ```
 
 ### 3. Initialize & Launch a Room
@@ -98,7 +147,12 @@ import MediaSFUAppleSDK
 import SwiftUI
 
 struct MediaSFUView: UIViewControllerRepresentable {
-    private let nativeDevice = MSCDevice()
+    final class Coordinator {
+        // SwiftUI recreates this view often. The device must live as long as the room.
+        let nativeDevice = MSCDevice()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIViewController(context: Context) -> UIViewController {
         let bridge = MediaSFUIosHostBridge()
@@ -114,14 +168,15 @@ struct MediaSFUView: UIViewControllerRepresentable {
         // config.localLink = "https://your-ce-instance.example.com"
         
         // 2. Room Configuration
-        config.userName = "Alice Smith"
+        config.userName = "alice" // 2 to 10 letters or digits, starting with a letter
         config.action = "create" // "create" or "join"
         config.eventType = "conference"
         config.autoProceed = true // Skip pre-join check screen
         
         // 3. Connect the native mediasoup/WebRTC engine.
-        // Keep this device alive for the lifetime of the room view.
-        MediaSFUKmpBridgeInstaller.installMediaSFUMediasoupClientBridgeIfSupported(device: nativeDevice)
+        MediaSFUKmpBridgeInstaller.installMediaSFUMediasoupClientBridgeIfSupported(
+            device: context.coordinator.nativeDevice
+        )
         
         return bridge.makeHostViewController(config: config)
     }

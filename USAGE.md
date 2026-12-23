@@ -58,7 +58,7 @@ The primary entry point for configuring a MediaSFU session is the `MediaSFUIosLa
 | `apiUserName` | `String` | Yes | Your account username in the standard Cloud flow. For a backend room handoff, use the non-secret bootstrap value `"roomUser"`; the SDK replaces it before the socket connection. |
 | `apiKey` | `String` | Yes | Your account API key in the standard Cloud flow. For a backend room handoff, use a shape-valid non-secret bootstrap value such as `String(repeating: "0", count: 64)` and keep the real key on the server. |
 | `localLink` | `String` | Optional | Set this **only** when connecting to a self-hosted **MediaSFU Open / Community Edition (CE)** server, e.g. `https://your-ce-instance.example.com`. Leave empty for MediaSFU Cloud. |
-| `connectMediaSFU` | `Bool` | Yes | Set to `true` to establish signaling connections with MediaSFU servers. Set to `false` for offline UI testing/previews. |
+| `connectMediaSFU` | `Bool` | Yes | Matters beside `localLink`: also connect the room to MediaSFU Cloud. Leave it `true`. |
 
 ### Room Configuration & Actions
 
@@ -153,7 +153,7 @@ struct MainAppView: View {
             MediaSFURoomView(
                 apiUserName: "my_api_username",
                 apiKey: "my_secret_api_key",
-                userName: "Alice Smith",
+                userName: "alice",
                 action: "join",
                 roomName: "s1234567"
             )
@@ -180,7 +180,7 @@ class MainMenuViewController: UIViewController {
         config.apiUserName = "your-api-username"
         config.apiKey = "your-api-key"
         config.connectMediaSFU = true
-        config.userName = "Bob Miller"
+        config.userName = "bob"
         config.action = "create"
         config.eventType = "conference"
         config.autoProceed = false // Show pre-join setup screen
